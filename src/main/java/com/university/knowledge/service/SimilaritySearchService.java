@@ -1,8 +1,9 @@
 package com.university.knowledge.service;
 
 import com.pgvector.PGvector;
-import com.university.knowledge.entity.DocumentChunk;
 import com.university.knowledge.repository.DocumentChunkRepository;
+import com.university.knowledge.repository.DocumentChunkSearchResult;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -20,21 +21,44 @@ public class SimilaritySearchService {
         this.embeddingService = embeddingService;
     }
 
-    public List<DocumentChunk> search(String question, int limit) {
+    public List<DocumentChunkSearchResult> search(
+            String question,
+            int limit) {
         return search(question, limit, null, null);
     }
 
-    /**
-     * Upgraded search method supporting academic metadata filtering.
-     */
-    public List<DocumentChunk> search(String question, int limit, String courseCode, String semester) {
-        List<Float> embedding = embeddingService.generateEmbedding(question);
+    public List<DocumentChunkSearchResult> search(
+            String question,
+            int limit,
+            String courseCode,
+            String semester) {
+
+        List<Float> embedding =
+                embeddingService.generateEmbedding(question);
+
         PGvector vector = new PGvector(embedding);
 
-        // Standard vector search (can be extended with repository custom JPQL/Native queries for metadata filters)
+        String normalizedCourseCode =
+                normalizeFilter(courseCode);
+
+        String normalizedSemester =
+                normalizeFilter(semester);
+
         return documentChunkRepository.findSimilarChunks(
                 vector.toString(),
-                limit
+                limit,
+                normalizedCourseCode,
+                normalizedSemester
         );
+    }
+
+    private String normalizeFilter(String value) {
+        if (value == null || value.isBlank()
+                || "ALL".equalsIgnoreCase(value)
+                || "GENERAL".equalsIgnoreCase(value)) {
+            return null;
+        }
+
+        return value.trim();
     }
 }

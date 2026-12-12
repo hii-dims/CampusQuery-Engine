@@ -25,6 +25,10 @@ public class RagController {
     public AskQuestionResponse ask(
             @Valid @RequestBody AskQuestionRequest request) {
 
-        return ragService.ask(request.question());
+        return ragService.ask(
+                request.question(),
+                request.courseCode(),
+                request.semester()
+        );
     }
 }
