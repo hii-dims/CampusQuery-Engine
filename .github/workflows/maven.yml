@@ -1,0 +1,60 @@
+name: Maven Tests
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_DB: campus_query
+          POSTGRES_USER: dims
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dims -d campus_query"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Enable pgvector extension
+        run: |
+          PGPASSWORD=ci_password psql \
+            -h localhost \
+            -U dims \
+            -d campus_query \
+            -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+      - name: Run Maven tests
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/campus_query
+          SPRING_DATASOURCE_USERNAME: dims
+          SPRING_DATASOURCE_PASSWORD: ci_password
+        run: mvn -B test
