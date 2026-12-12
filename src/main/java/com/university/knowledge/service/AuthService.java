@@ -36,7 +36,7 @@ public class AuthService {
                 new User(
                         username,
                         encodedPassword,
-                        "USER"
+                        "STUDENT"
                 );
 
         return userRepository.save(user);
