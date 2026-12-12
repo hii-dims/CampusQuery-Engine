@@ -2,17 +2,20 @@ package com.university.knowledge.service;
 
 import com.university.knowledge.entity.Document;
 import com.university.knowledge.entity.DocumentChunk;
+import com.university.knowledge.entity.DocumentVisibility;
+import com.university.knowledge.entity.User;
 import com.university.knowledge.repository.DocumentChunkRepository;
 import com.university.knowledge.repository.DocumentRepository;
+import com.university.knowledge.repository.UserRepository;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import com.university.knowledge.entity.User;
-import com.university.knowledge.repository.UserRepository;
 
 @Service
 public class DocumentIngestionService {
@@ -28,28 +31,56 @@ public class DocumentIngestionService {
             PdfTextExtractorService pdfTextExtractorService,
             TextChunkingService textChunkingService,
             DocumentRepository documentRepository,
-            DocumentChunkRepository documentChunkRepository, // Fixed: Added missing dependency injection
+            DocumentChunkRepository documentChunkRepository,
             DocumentEmbeddingService documentEmbeddingService,
             UserRepository userRepository) {
 
         this.pdfTextExtractorService = pdfTextExtractorService;
         this.textChunkingService = textChunkingService;
         this.documentRepository = documentRepository;
-        this.documentChunkRepository = documentChunkRepository; // Fixed: Assigned properly
+        this.documentChunkRepository = documentChunkRepository;
         this.documentEmbeddingService = documentEmbeddingService;
         this.userRepository = userRepository;
     }
 
-    /**
-     * Upgraded ingest method accepting academic metadata for enterprise RAG.
-     */
+    @Transactional(rollbackFor = Exception.class)
+    public Document ingest(
+            MultipartFile file,
+            String title,
+            String uploadedBy) throws IOException {
+
+        return ingest(
+                file, title, uploadedBy,
+                "GENERAL", "ALL", "CSE",
+                DocumentVisibility.PRIVATE
+        );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public Document ingest(
             MultipartFile file,
             String title,
             String uploadedBy,
-            String courseCode,   // Added academic context
-            String semester,     // Added academic context
-            String department) throws IOException { // Added academic context
+            String courseCode,
+            String semester,
+            String department) throws IOException {
+
+        return ingest(
+                file, title, uploadedBy,
+                courseCode, semester, department,
+                DocumentVisibility.PRIVATE
+        );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Document ingest(
+            MultipartFile file,
+            String title,
+            String uploadedBy,
+            String courseCode,
+            String semester,
+            String department,
+            DocumentVisibility visibility) throws IOException {
 
         Path tempFile = Files.createTempFile("rag-upload-", ".pdf");
 
@@ -57,18 +88,27 @@ public class DocumentIngestionService {
             file.transferTo(tempFile);
 
             String text = pdfTextExtractorService.extractText(tempFile);
-
             List<String> chunks = textChunkingService.chunk(text);
 
-            // Fixed typo: UploadedBy -> uploadedBy
+            if (chunks.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "The uploaded PDF contains no extractable text"
+                );
+            }
+
             User user = userRepository.findByUsername(uploadedBy)
-                    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("User not found"));
 
             Document document = documentRepository.save(
                     new Document(
                             file.getOriginalFilename(),
                             title,
-                            uploadedBy
+                            user,
+                            courseCode,
+                            semester,
+                            department,
+                            visibility
                     )
             );
 
@@ -79,11 +119,7 @@ public class DocumentIngestionService {
                         i
                 );
 
-                // Save chunk to repository before embedding generation
-                documentChunkRepository.save(chunk);
-
-                documentEmbeddingService
-                        .generateAndStoreEmbedding(chunk);
+                documentEmbeddingService.generateAndStoreEmbedding(chunk);
             }
 
             return document;

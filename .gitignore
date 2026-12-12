@@ -31,4 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local and sensitive files
 .env
+.DS_Store
+
+# Local test session cookies
+cookies.txt

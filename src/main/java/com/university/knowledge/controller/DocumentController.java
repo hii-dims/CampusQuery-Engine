@@ -1,5 +1,6 @@
 package com.university.knowledge.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
@@ -8,9 +9,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.university.knowledge.dto.DocumentResponse;
 import com.university.knowledge.entity.Document;
+import com.university.knowledge.entity.DocumentVisibility;
 import com.university.knowledge.service.DocumentIngestionService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +37,7 @@ public class DocumentController {
 
     @Operation(
             summary = "Upload a university document",
-            description = "Uploads a PDF document and ingests it into the RAG knowledge base.",
+            description = "Uploads a PDF with academic metadata and visibility.",
             requestBody = @RequestBody(
                     required = true,
                     content = @Content(
@@ -54,23 +57,72 @@ public class DocumentController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("title")
             @NotBlank(message = "Title is required")
-            @Size(
-                    min = 2,
-                    max = 200,
-                    message = "Title must be between 2 and 200 characters"
-            )
+            @Size(min = 2, max = 200)
             String title,
-            Authentication authentication)
-            throws Exception {
+            @RequestParam(defaultValue = "GENERAL")
+            @Size(max = 50)
+            String courseCode,
+            @RequestParam(defaultValue = "ALL")
+            @Size(max = 30)
+            String semester,
+            @RequestParam(defaultValue = "CSE")
+            @Size(max = 100)
+            String department,
+            @RequestParam(defaultValue = "PRIVATE")
+            String visibility,
+            Authentication authentication) throws Exception {
 
-        String username = authentication.getName();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Login is required to upload documents"
+            );
+        }
 
-        Document document =
-                documentIngestionService.ingest(
-                        file,
-                        title,
-                        username
-                );
+        String role = authentication.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .filter(authority -> authority.startsWith("ROLE_"))
+                .map(authority -> authority.substring(5))
+                .findFirst()
+                .orElse("");
+
+        DocumentVisibility documentVisibility;
+
+        try {
+            documentVisibility = DocumentVisibility.valueOf(
+                    visibility.trim().toUpperCase()
+            );
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid document visibility"
+            );
+        }
+
+        if ("FACULTY".equals(role)
+                && documentVisibility == DocumentVisibility.RESTRICTED) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Faculty cannot create admin-restricted documents"
+            );
+        }
+
+        if (!"FACULTY".equals(role) && !"ADMIN".equals(role)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only faculty and admins can upload documents"
+            );
+        }
+
+        Document document = documentIngestionService.ingest(
+                file,
+                title,
+                authentication.getName(),
+                courseCode,
+                semester,
+                department,
+                documentVisibility
+        );
 
         return DocumentResponse.from(document);
     }
