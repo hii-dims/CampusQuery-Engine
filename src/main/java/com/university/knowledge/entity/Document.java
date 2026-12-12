@@ -33,11 +33,16 @@ public class Document {
     @Column(name = "department", length = 100)
     private String department;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", length = 20)
+    private DocumentVisibility visibility;
+
     protected Document() {
     }
 
     public Document(String fileName, String title, User uploadedBy) {
-        this(fileName, title, uploadedBy, "GENERAL", "ALL", "CSE");
+        this(fileName, title, uploadedBy,
+                "GENERAL", "ALL", "CSE", DocumentVisibility.PRIVATE);
     }
 
     public Document(
@@ -48,6 +53,20 @@ public class Document {
             String semester,
             String department) {
 
+        this(fileName, title, uploadedBy,
+                courseCode, semester, department,
+                DocumentVisibility.PRIVATE);
+    }
+
+    public Document(
+            String fileName,
+            String title,
+            User uploadedBy,
+            String courseCode,
+            String semester,
+            String department,
+            DocumentVisibility visibility) {
+
         this.fileName = fileName;
         this.title = title;
         this.uploadedBy = uploadedBy;
@@ -55,6 +74,9 @@ public class Document {
         this.courseCode = courseCode;
         this.semester = semester;
         this.department = department;
+        this.visibility = visibility == null
+                ? DocumentVisibility.PRIVATE
+                : visibility;
     }
 
     public Long getId() {
@@ -87,5 +109,9 @@ public class Document {
 
     public String getDepartment() {
         return department;
+    }
+
+    public DocumentVisibility getVisibility() {
+        return visibility;
     }
 }

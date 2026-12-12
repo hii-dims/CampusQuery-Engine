@@ -1,5 +1,6 @@
 package com.university.knowledge.controller;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,12 +24,26 @@ public class RagController {
 
     @PostMapping("/ask")
     public AskQuestionResponse ask(
-            @Valid @RequestBody AskQuestionRequest request) {
+            @Valid @RequestBody AskQuestionRequest request,
+            Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED,
+                    "Login is required"
+            );
+        }
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(authority.getAuthority()));
 
         return ragService.ask(
                 request.question(),
                 request.courseCode(),
-                request.semester()
+                request.semester(),
+                authentication.getName(),
+                isAdmin
         );
     }
 }

@@ -17,9 +17,7 @@ public class RagService {
     private final SimilaritySearchService similaritySearchService;
     private final RestClient restClient;
 
-    public RagService(
-            SimilaritySearchService similaritySearchService) {
-
+    public RagService(SimilaritySearchService similaritySearchService) {
         this.similaritySearchService = similaritySearchService;
 
         this.restClient = RestClient.builder()
@@ -27,18 +25,17 @@ public class RagService {
                 .build();
     }
 
-    public AskQuestionResponse ask(String question) {
-        return ask(question, null, null);
-    }
-
     public AskQuestionResponse ask(
             String question,
             String courseCode,
-            String semester) {
+            String semester,
+            String username,
+            boolean isAdmin) {
 
         List<DocumentChunkSearchResult> chunks =
                 similaritySearchService.search(
-                        question, 5, courseCode, semester
+                        question, 5, courseCode, semester,
+                        username, isAdmin
                 );
 
         if (chunks == null || chunks.isEmpty()) {
@@ -78,19 +75,17 @@ public class RagService {
                 %s
                 """.formatted(context, question);
 
-        OllamaChatRequest request =
-                new OllamaChatRequest(
-                        "qwen3:4b-instruct",
-                        List.of(new OllamaMessage("user", prompt)),
-                        false
-                );
+        OllamaChatRequest request = new OllamaChatRequest(
+                "qwen3:4b-instruct",
+                List.of(new OllamaMessage("user", prompt)),
+                false
+        );
 
-        OllamaChatResponse response =
-                restClient.post()
-                        .uri("/api/chat")
-                        .body(request)
-                        .retrieve()
-                        .body(OllamaChatResponse.class);
+        OllamaChatResponse response = restClient.post()
+                .uri("/api/chat")
+                .body(request)
+                .retrieve()
+                .body(OllamaChatResponse.class);
 
         if (response == null
                 || response.message() == null
@@ -100,20 +95,18 @@ public class RagService {
             );
         }
 
-        String answer = response.message().content();
-
         List<AskQuestionResponse.Source> sources =
                 chunks.stream()
-                        .map(chunk ->
-                                new AskQuestionResponse.Source(
-                                        chunk.getDocumentId(),
-                                        chunk.getDocumentTitle(),
-                                        chunk.getChunkIndex()
-                                )
-                        )
+                        .map(chunk -> new AskQuestionResponse.Source(
+                                chunk.getDocumentId(),
+                                chunk.getDocumentTitle(),
+                                chunk.getChunkIndex()
+                        ))
                         .toList();
 
-        return new AskQuestionResponse(answer, sources);
+        return new AskQuestionResponse(
+                response.message().content(), sources
+        );
     }
 
     private record OllamaChatRequest(

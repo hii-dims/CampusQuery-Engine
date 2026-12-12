@@ -1,6 +1,7 @@
 package com.university.knowledge.dto;
 
 import com.university.knowledge.entity.Document;
+import com.university.knowledge.entity.DocumentVisibility;
 
 import java.time.LocalDateTime;
 
@@ -12,7 +13,8 @@ public record DocumentResponse(
         LocalDateTime uploadedAt,
         String courseCode,
         String semester,
-        String department
+        String department,
+        DocumentVisibility visibility
 ) {
 
     public static DocumentResponse from(Document document) {
@@ -24,7 +26,8 @@ public record DocumentResponse(
                 document.getUploadedAt(),
                 document.getCourseCode(),
                 document.getSemester(),
-                document.getDepartment()
+                document.getDepartment(),
+                document.getVisibility()
         );
     }
 }

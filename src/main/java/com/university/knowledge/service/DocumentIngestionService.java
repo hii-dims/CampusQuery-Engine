@@ -2,6 +2,7 @@ package com.university.knowledge.service;
 
 import com.university.knowledge.entity.Document;
 import com.university.knowledge.entity.DocumentChunk;
+import com.university.knowledge.entity.DocumentVisibility;
 import com.university.knowledge.entity.User;
 import com.university.knowledge.repository.DocumentChunkRepository;
 import com.university.knowledge.repository.DocumentRepository;
@@ -49,12 +50,9 @@ public class DocumentIngestionService {
             String uploadedBy) throws IOException {
 
         return ingest(
-                file,
-                title,
-                uploadedBy,
-                "GENERAL",
-                "ALL",
-                "CSE"
+                file, title, uploadedBy,
+                "GENERAL", "ALL", "CSE",
+                DocumentVisibility.PRIVATE
         );
     }
 
@@ -66,6 +64,23 @@ public class DocumentIngestionService {
             String courseCode,
             String semester,
             String department) throws IOException {
+
+        return ingest(
+                file, title, uploadedBy,
+                courseCode, semester, department,
+                DocumentVisibility.PRIVATE
+        );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Document ingest(
+            MultipartFile file,
+            String title,
+            String uploadedBy,
+            String courseCode,
+            String semester,
+            String department,
+            DocumentVisibility visibility) throws IOException {
 
         Path tempFile = Files.createTempFile("rag-upload-", ".pdf");
 
@@ -92,7 +107,8 @@ public class DocumentIngestionService {
                             user,
                             courseCode,
                             semester,
-                            department
+                            department,
+                            visibility
                     )
             );
 

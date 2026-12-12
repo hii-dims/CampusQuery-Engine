@@ -23,32 +23,27 @@ public class SimilaritySearchService {
 
     public List<DocumentChunkSearchResult> search(
             String question,
-            int limit) {
-        return search(question, limit, null, null);
-    }
-
-    public List<DocumentChunkSearchResult> search(
-            String question,
             int limit,
             String courseCode,
-            String semester) {
+            String semester,
+            String username,
+            boolean isAdmin) {
 
         List<Float> embedding =
                 embeddingService.generateEmbedding(question);
 
         PGvector vector = new PGvector(embedding);
 
-        String normalizedCourseCode =
-                normalizeFilter(courseCode);
-
-        String normalizedSemester =
-                normalizeFilter(semester);
+        String normalizedCourseCode = normalizeFilter(courseCode);
+        String normalizedSemester = normalizeFilter(semester);
 
         return documentChunkRepository.findSimilarChunks(
                 vector.toString(),
                 limit,
                 normalizedCourseCode,
-                normalizedSemester
+                normalizedSemester,
+                username,
+                isAdmin
         );
     }
 

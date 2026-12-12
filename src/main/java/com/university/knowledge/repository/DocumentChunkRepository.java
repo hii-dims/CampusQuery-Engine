@@ -42,7 +42,18 @@ public interface DocumentChunkRepository
             FROM document_chunks dc
             INNER JOIN documents d
                 ON d.id = dc.document_id
+            INNER JOIN users u
+                ON u.id = d.uploaded_by
             WHERE dc.embedding IS NOT NULL
+              AND d.visibility IS NOT NULL
+              AND (
+                    CAST(:isAdmin AS boolean) = TRUE
+                    OR d.visibility = 'CAMPUS'
+                    OR (
+                        d.visibility = 'PRIVATE'
+                        AND u.username = :username
+                    )
+                  )
               AND (
                     CAST(:courseCode AS varchar) IS NULL
                     OR d.course_code = CAST(:courseCode AS varchar)
@@ -58,6 +69,8 @@ public interface DocumentChunkRepository
             @Param("embedding") String embedding,
             @Param("limit") int limit,
             @Param("courseCode") String courseCode,
-            @Param("semester") String semester
+            @Param("semester") String semester,
+            @Param("username") String username,
+            @Param("isAdmin") boolean isAdmin
     );
 }
