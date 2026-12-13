@@ -9,6 +9,8 @@ import org.springframework.web.client.RestClient;
 @Service
 public class OpenAiEmbeddingService {
 
+    private static final int EMBEDDING_DIMENSIONS = 768;
+
     private final RestClient restClient;
 
     public OpenAiEmbeddingService() {
@@ -17,12 +19,14 @@ public class OpenAiEmbeddingService {
                 .build();
     }
 
-    /**
-     * Generates text embeddings with Spring caching enabled.
-     * Repeated embedding requests for the same text will load instantly from memory.
-     */
     @Cacheable(value = "embeddings", key = "#text")
     public List<Float> generateEmbedding(String text) {
+
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Text for embedding cannot be empty"
+            );
+        }
 
         OllamaEmbeddingRequest request =
                 new OllamaEmbeddingRequest(
@@ -39,14 +43,34 @@ public class OpenAiEmbeddingService {
 
         if (response == null
                 || response.embeddings() == null
-                || response.embeddings().isEmpty()) {
+                || response.embeddings().isEmpty()
+                || response.embeddings().get(0) == null) {
 
             throw new IllegalStateException(
                     "Ollama returned no embedding"
             );
         }
 
-        return response.embeddings().get(0);
+        List<Float> embedding = response.embeddings().get(0);
+
+        if (embedding.size() != EMBEDDING_DIMENSIONS) {
+            throw new IllegalStateException(
+                    "Invalid embedding dimensions. Expected "
+                            + EMBEDDING_DIMENSIONS
+                            + " but received "
+                            + embedding.size()
+            );
+        }
+
+        for (Float value : embedding) {
+            if (value == null || !Float.isFinite(value)) {
+                throw new IllegalStateException(
+                        "Ollama returned an invalid embedding value"
+                );
+            }
+        }
+
+        return List.copyOf(embedding);
     }
 
     private record OllamaEmbeddingRequest(
