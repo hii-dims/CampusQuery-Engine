@@ -1,9 +1,12 @@
 package com.university.knowledge.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.university.knowledge.dto.DocumentResponse;
 import com.university.knowledge.entity.Document;
 import com.university.knowledge.entity.DocumentVisibility;
+import com.university.knowledge.repository.DocumentRepository;
 import com.university.knowledge.service.DocumentIngestionService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,10 +33,40 @@ import jakarta.validation.constraints.Size;
 public class DocumentController {
 
     private final DocumentIngestionService documentIngestionService;
+    private final DocumentRepository documentRepository;
 
     public DocumentController(
-            DocumentIngestionService documentIngestionService) {
+            DocumentIngestionService documentIngestionService,
+            DocumentRepository documentRepository) {
         this.documentIngestionService = documentIngestionService;
+        this.documentRepository = documentRepository;
+    }
+
+    @Operation(
+            summary = "List documents visible to the current user",
+            description = "Returns only documents permitted by the user's role and ownership."
+    )
+    @GetMapping
+    public List<DocumentResponse> listDocuments(
+            Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Login is required to view documents"
+            );
+        }
+
+        String username = authentication.getName();
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        return documentRepository.findVisibleDocuments(username, isAdmin)
+                .stream()
+                .map(DocumentResponse::from)
+                .toList();
     }
 
     @Operation(
