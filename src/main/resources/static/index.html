@@ -195,6 +195,29 @@ a{color:inherit}
 
     <div class="layout">
       <div>
+        <section class="panel hidden" id="userManagementPanel">
+          <div class="panel-head">
+            <div>
+              <h2>User management</h2>
+              <p>Registered university accounts</p>
+            </div>
+            <button class="secondary" id="refreshUsers" type="button">Refresh</button>
+          </div>
+          <div class="panel-body">
+            <div class="eyebrow" id="userCount">Loading users…</div>
+            <div style="overflow-x:auto;margin-top:12px">
+              <table class="doc-list">
+                <thead>
+                  <tr><th>ID</th><th>Username</th><th>Role</th></tr>
+                </thead>
+                <tbody id="userRows">
+                  <tr><td colspan="3">Loading users…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <section class="panel">
           <div class="panel-head">
             <div><h2>Document library</h2><p>Academic resources available to your account</p></div>
@@ -436,6 +459,8 @@ function renderApp() {
   const canUpload=["ADMIN","FACULTY"].includes(currentUser.role);
   $("uploadPanel").classList.toggle("hidden",!canUpload);
   $("restrictedOption").classList.toggle("hidden",currentUser.role!=="ADMIN");
+  $("userManagementPanel").classList.toggle("hidden",currentUser.role!=="ADMIN");
+  if(currentUser.role==="ADMIN") loadUsers();
   $("roleDescription").textContent=currentUser.role==="ADMIN"
     ?"Administrator access to university documents and restricted resources."
     :currentUser.role==="FACULTY"
@@ -487,6 +512,41 @@ $("documentRows").addEventListener("click",async event=>{
 });
 
 $("refreshDocs").addEventListener("click",loadDocuments);
+
+$("refreshUsers").addEventListener("click",loadUsers);
+
+async function loadUsers() {
+  $("userCount").textContent="Loading users…";
+  $("userRows").innerHTML='<tr><td colspan="3"><div class="empty">Loading registered users…</div></td></tr>';
+
+  try {
+    const users=await api("/api/admin/users");
+
+    if(!Array.isArray(users)) {
+      throw new Error("Unexpected response from the user service.");
+    }
+
+    $("userCount").textContent=`${users.length} registered user${users.length===1?"":"s"}`;
+
+    if(users.length===0) {
+      $("userRows").innerHTML='<tr><td colspan="3"><div class="empty">No registered users found.</div></td></tr>';
+      return;
+    }
+
+    $("userRows").innerHTML=users.map(user=>{
+      const role=String(user.role||"UNKNOWN").toUpperCase();
+      return `<tr>
+        <td>${escapeHtml(user.id)}</td>
+        <td><strong>${escapeHtml(user.username||"—")}</strong></td>
+        <td><span class="pill">${escapeHtml(role)}</span></td>
+      </tr>`;
+    }).join("");
+  } catch(error) {
+    $("userCount").textContent="Unable to load users";
+    $("userRows").innerHTML=`<tr><td colspan="3"><div class="empty">${escapeHtml(error.message)}</div></td></tr>`;
+  }
+}
+
 
 $("uploadForm").addEventListener("submit",async event=>{
   event.preventDefault();
