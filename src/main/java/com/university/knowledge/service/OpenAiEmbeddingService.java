@@ -1,7 +1,9 @@
+
 package com.university.knowledge.service;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -12,11 +14,19 @@ public class OpenAiEmbeddingService {
     private static final int EMBEDDING_DIMENSIONS = 768;
 
     private final RestClient restClient;
+    private final String embeddingModel;
 
-    public OpenAiEmbeddingService() {
+    public OpenAiEmbeddingService(
+            @Value("${ollama.base-url:http://localhost:11434}")
+            String ollamaBaseUrl,
+            @Value("${ollama.embedding-model:nomic-embed-text}")
+            String embeddingModel) {
+
         this.restClient = RestClient.builder()
-                .baseUrl("http://localhost:11434")
+                .baseUrl(ollamaBaseUrl)
                 .build();
+
+        this.embeddingModel = embeddingModel;
     }
 
     @Cacheable(value = "embeddings", key = "#text")
@@ -30,7 +40,7 @@ public class OpenAiEmbeddingService {
 
         OllamaEmbeddingRequest request =
                 new OllamaEmbeddingRequest(
-                        "nomic-embed-text",
+                        embeddingModel,
                         text
                 );
 

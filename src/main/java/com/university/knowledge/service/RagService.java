@@ -2,6 +2,7 @@ package com.university.knowledge.service;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -16,12 +17,18 @@ public class RagService {
 
     private final SimilaritySearchService similaritySearchService;
     private final RestClient restClient;
+    private final String chatModel;
 
-    public RagService(SimilaritySearchService similaritySearchService) {
+    public RagService(
+            SimilaritySearchService similaritySearchService,
+            @Value("${ollama.base-url:http://localhost:11434}") String ollamaBaseUrl,
+            @Value("${ollama.chat-model:qwen3:4b-instruct}") String chatModel) {
+
         this.similaritySearchService = similaritySearchService;
+        this.chatModel = chatModel;
 
         this.restClient = RestClient.builder()
-                .baseUrl("http://localhost:11434")
+                .baseUrl(ollamaBaseUrl)
                 .build();
     }
 
@@ -76,7 +83,7 @@ public class RagService {
                 """.formatted(context, question);
 
         OllamaChatRequest request = new OllamaChatRequest(
-                "qwen3:4b-instruct",
+                chatModel,
                 List.of(new OllamaMessage("user", prompt)),
                 false
         );
@@ -91,7 +98,7 @@ public class RagService {
                 || response.message() == null
                 || response.message().content() == null) {
             throw new IllegalStateException(
-                    "Ollama returned no answer from local model"
+                    "Ollama returned no answer from configured model"
             );
         }
 
