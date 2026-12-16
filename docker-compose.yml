@@ -1,5 +1,4 @@
 services:
-
   postgres:
     image: pgvector/pgvector:pg17
     container_name: university-rag-postgres
@@ -10,7 +9,7 @@ services:
       POSTGRES_PASSWORD: rag_password
 
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -23,3 +22,5 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: university-knowledge-assistant_postgres_data
