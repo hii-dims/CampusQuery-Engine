@@ -2,6 +2,7 @@ package com.university.knowledge.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,12 +11,12 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClientException;
 
 import com.university.knowledge.dto.AskQuestionResponse;
 import com.university.knowledge.repository.DocumentChunkSearchResult;
@@ -25,23 +26,26 @@ class RagServiceTest {
     private HttpServer ollamaServer;
     private SimilaritySearchService similaritySearchService;
     private RagService ragService;
+    private String ollamaResponse;
 
     @BeforeEach
     void setUp() throws IOException {
+        ollamaResponse = """
+                {
+                  "model": "test-model",
+                  "message": {
+                    "role": "assistant",
+                    "content": "The library opens at 9 AM."
+                  },
+                  "done": true
+                }
+                """;
+
         ollamaServer = HttpServer.create(
                 new InetSocketAddress("localhost", 0), 0);
 
         ollamaServer.createContext("/api/chat", exchange -> {
-            byte[] response = """
-                    {
-                      "model": "test-model",
-                      "message": {
-                        "role": "assistant",
-                        "content": "The library opens at 9 AM."
-                      },
-                      "done": true
-                    }
-                    """.getBytes(StandardCharsets.UTF_8);
+            byte[] response = ollamaResponse.getBytes(StandardCharsets.UTF_8);
 
             exchange.getResponseHeaders().set(
                     "Content-Type", "application/json");
@@ -53,7 +57,6 @@ class RagServiceTest {
             }
         });
 
-        ollamaServer.setExecutor(Executors.newSingleThreadExecutor());
         ollamaServer.start();
 
         similaritySearchService = mock(SimilaritySearchService.class);
@@ -72,8 +75,7 @@ class RagServiceTest {
         }
     }
 
-    @Test
-    void shouldGenerateAnswerAndReturnSourceCitation() {
+    private void mockRelevantChunk() {
         DocumentChunkSearchResult chunk =
                 mock(DocumentChunkSearchResult.class);
 
@@ -91,14 +93,23 @@ class RagServiceTest {
                 "student1",
                 false
         )).thenReturn(List.of(chunk));
+    }
 
-        AskQuestionResponse response = ragService.ask(
+    private AskQuestionResponse askQuestion() {
+        return ragService.ask(
                 "When does the library open?",
                 "CSE",
                 "2026",
                 "student1",
                 false
         );
+    }
+
+    @Test
+    void shouldGenerateAnswerAndReturnSourceCitation() {
+        mockRelevantChunk();
+
+        AskQuestionResponse response = askQuestion();
 
         assertNotNull(response);
         assertEquals(
@@ -113,5 +124,30 @@ class RagServiceTest {
                 response.sources().get(0).documentTitle()
         );
         assertEquals(2, response.sources().get(0).chunkIndex());
+    }
+
+    @Test
+    void shouldRejectOllamaResponseWithoutAnswer() {
+        mockRelevantChunk();
+
+        ollamaResponse = """
+                {
+                  "model": "test-model",
+                  "message": null,
+                  "done": true
+                }
+                """;
+
+        assertThrows(IllegalStateException.class, this::askQuestion);
+    }
+
+    @Test
+    void shouldReportOllamaUnavailable() {
+        mockRelevantChunk();
+
+        ollamaServer.stop(0);
+        ollamaServer = null;
+
+        assertThrows(RestClientException.class, this::askQuestion);
     }
 }
