@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.vscode
+.DS_Store
+.env
+target
+*.log
+cookies.txt
+src/main/resources/static/index.backup.html
