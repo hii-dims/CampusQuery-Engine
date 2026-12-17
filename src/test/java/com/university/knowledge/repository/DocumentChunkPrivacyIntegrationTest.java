@@ -11,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.Collections;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -19,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class DocumentChunkPrivacyIntegrationTest {
+
+    private static final String TEST_EMBEDDING = createTestEmbedding();
 
     @Autowired
     private UserRepository userRepository;
@@ -34,11 +37,6 @@ class DocumentChunkPrivacyIntegrationTest {
 
     @Test
     void usersCanOnlyRetrieveDocumentsTheyAreAllowedToSee() {
-
-        jdbcTemplate.execute(
-                "ALTER TABLE document_chunks " +
-                "ADD COLUMN IF NOT EXISTS embedding vector"
-        );
 
         User facultyA = saveUser("privacy_faculty_a", "FACULTY");
         User facultyB = saveUser("privacy_faculty_b", "FACULTY");
@@ -105,14 +103,14 @@ class DocumentChunkPrivacyIntegrationTest {
         jdbcTemplate.update(
                 "UPDATE document_chunks " +
                 "SET embedding = CAST(? AS vector) WHERE id = ?",
-                "[1,0]",
+                TEST_EMBEDDING,
                 chunk.getId()
         );
     }
 
     private Set<String> visibleTitles(String username, boolean isAdmin) {
         return chunkRepository.findSimilarChunks(
-                        "[1,0]",
+                        TEST_EMBEDDING,
                         20,
                         null,
                         null,
@@ -122,5 +120,12 @@ class DocumentChunkPrivacyIntegrationTest {
                 .stream()
                 .map(DocumentChunkSearchResult::getDocumentTitle)
                 .collect(Collectors.toSet());
+    }
+
+    private static String createTestEmbedding() {
+        return "[1.0," + String.join(
+                ",",
+                Collections.nCopies(767, "0.0")
+        ) + "]";
     }
 }

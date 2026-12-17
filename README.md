@@ -18,6 +18,7 @@ CampusQuery Engine is a Retrieval-Augmented Generation (RAG) application that he
 - **Admin dashboard:** Registered user management.
 - **Embedding caching:** Spring Cache reduces repeated embedding requests.
 - **Input safeguards:** Configurable upload, extracted-text and chunk limits.
+- **Database migrations:** Versioned Flyway migrations, disabled by default.
 
 ## Technology Stack
 
@@ -28,6 +29,7 @@ CampusQuery Engine is a Retrieval-Augmented Generation (RAG) application that he
 | Build | Maven |
 | Database | PostgreSQL |
 | Vector search | pgvector |
+| Database migrations | Flyway |
 | PDF processing | Apache PDFBox |
 | Embedding model | Ollama `nomic-embed-text` |
 | Chat model | Ollama `qwen3:4b-instruct` |
@@ -44,26 +46,19 @@ AI inference runs locally through Ollama. No paid OpenAI API key is required.
 
 ```mermaid
 flowchart TD
-    A[Student / Faculty / Admin]
-    B[Web Dashboard]
-    C[Spring Boot REST API]
-    D[Spring Security]
-    E[PDF Extraction]
-    F[Text Chunking and Metadata]
-    G[Ollama Embeddings]
-    H[PostgreSQL + pgvector]
-    I[Similarity Search]
-    J[RAG Prompt Builder]
-    K[Ollama Chat Model]
-    L[Answer with Sources]
-
-    A --> B --> C --> D
-    D --> E --> F --> G --> H
-    B --> C
-    C --> I
-    I --> G
+    A[Student / Faculty / Admin] --> B[Web Dashboard]
+    B --> C[Spring Boot REST API]
+    C --> D[Spring Security]
+    D --> E[PDF Extraction]
+    E --> F[Text Chunking and Metadata]
+    F --> G[Ollama Embeddings]
+    G --> H[PostgreSQL + pgvector]
+    C --> I[Similarity Search]
     I --> H
-    I --> J --> K --> L --> B
+    I --> J[RAG Prompt Builder]
+    J --> K[Ollama Chat Model]
+    K --> L[Answer with Sources]
+    L --> B
 ```
 
 ### Document ingestion
@@ -80,7 +75,7 @@ flowchart TD
 1. An authenticated user submits a question.
 2. Ollama generates a question embedding.
 3. pgvector retrieves relevant document chunks.
-4. Database-level visibility rules filter accessible content.
+4. Document visibility rules filter accessible content.
 5. The retrieved context is sent to the local chat model.
 6. The application returns an answer with source references.
 
@@ -124,19 +119,25 @@ cd CampusQuery-Engine
 
 ### 2. Create the PostgreSQL database
 
+Create a dedicated application database:
+
 ```sql
 CREATE DATABASE campus_query;
 ```
 
-Connect to the database and enable pgvector:
+Connect to `campus_query` and enable pgvector:
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
+The application uses Hibernate schema validation by default. Ensure the database schema has been initialized using the project's supported schema setup before starting the application.
+
+**Important:** Flyway is disabled by default. Do not enable migrations against an existing database until its schema has been inspected and a backup has been secured.
+
 ### 3. Download Ollama models
 
-Start Ollama and run:
+Install and start Ollama, then run:
 
 ```bash
 ollama pull nomic-embed-text
@@ -149,39 +150,46 @@ Ollama should be accessible at:
 
 ### 4. Configure the application
 
-Edit:
+The default local configuration is in:
 
 `src/main/resources/application.properties`
 
-Example local configuration:
+The application supports environment-variable overrides:
+
+| Variable | Default |
+|---|---|
+| `DB_HOST` | `localhost` |
+| `DB_PORT` | `5432` |
+| `DB_NAME` | `campus_query` |
+| `DB_USERNAME` | `dims` |
+| `DB_PASSWORD` | Empty |
+| `PORT` | `8080` |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` |
+| `OLLAMA_CHAT_MODEL` | `qwen3:4b-instruct` |
+| `DDL_AUTO` | `validate` |
+| `SHOW_SQL` | `false` |
+| `FLYWAY_ENABLED` | `false` |
+| `FLYWAY_BASELINE_ON_MIGRATE` | `false` |
+
+The application defaults to:
 
 ```properties
-server.port=8080
-
-spring.datasource.url=jdbc:postgresql://localhost:5432/campus_query
-spring.datasource.username=dims
-spring.datasource.password=
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-
-spring.cache.type=simple
-
-rag.chunk-size=1000
-rag.chunk-overlap=200
-
-rag.max-extracted-text-characters=5000000
-rag.max-chunks-per-document=5000
-
-spring.servlet.multipart.max-file-size=20MB
-spring.servlet.multipart.max-request-size=22MB
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=false
+spring.flyway.enabled=false
+spring.flyway.baseline-on-migrate=false
 ```
+
+These settings avoid automatic Hibernate schema modification, unnecessary SQL logging and automatic Flyway migrations.
 
 Change database settings to match your local PostgreSQL installation.
 
-**Never commit real passwords, API keys or other secrets to GitHub.** These settings are development examples, not production credentials.
+**Never commit real passwords, API keys or other secrets to GitHub.**
 
 ### 5. Run the application
+
+From the project directory:
 
 ```bash
 mvn spring-boot:run
@@ -221,26 +229,37 @@ Session authentication and CSRF protection apply to relevant requests.
 
 ## Testing
 
-Run the test suite:
+The test suite uses a separate database. Do not run integration tests against your main application database.
+
+Create the test database if it does not already exist:
+
+```sql
+CREATE DATABASE campus_query_test;
+```
+
+Connect to `campus_query_test` and enable pgvector:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+Run the tests using the separate database configuration:
 
 ```bash
+DB_HOST=localhost \
+DB_PORT=5432 \
+DB_NAME=campus_query_test \
+DB_USERNAME=dims \
+DB_PASSWORD= \
+FLYWAY_ENABLED=false \
 mvn test
 ```
 
-For integration tests, use a separate test database:
-
-```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/campus_query_test \
-SPRING_DATASOURCE_USERNAME=dims \
-SPRING_DATASOURCE_PASSWORD= \
-mvn test
-```
-
-Ensure that the test database exists and has pgvector enabled.
+Use the appropriate database username and password for your local PostgreSQL installation.
 
 Tests cover areas including document privacy, RAG retrieval permissions, deletion authorization, ingestion validation and admin user management.
 
-Never run destructive tests against your main application database.
+**Never run destructive tests against your main application database.**
 
 ## Security and Production Notes
 
@@ -258,6 +277,12 @@ Before production deployment:
 - Review account provisioning and administrative procedures.
 
 The current health endpoint reports application availability; it does not independently verify PostgreSQL or Ollama health.
+
+## Docker Notes
+
+The included Docker Compose configuration references an existing external PostgreSQL volume. It is not a clean, standalone database setup for a fresh installation.
+
+Do not run Docker Compose as a fresh setup without first reviewing the volume and container configuration. Preserve existing database volumes and backups.
 
 ## Screenshots
 
@@ -286,6 +311,8 @@ CampusQuery-Engine/
 │   │   │   └── service/
 │   │   └── resources/
 │   │       ├── application.properties
+│   │       ├── db/
+│   │       │   └── migration/
 │   │       └── static/
 │   └── test/
 ├── pom.xml
@@ -300,6 +327,33 @@ GitHub: [@hii-dims](https://github.com/hii-dims)
 
 Repository: [CampusQuery-Engine](https://github.com/hii-dims/CampusQuery-Engine)
 
-## License
+## Flyway Database Migrations
 
-No license has been specified yet. All rights remain with the repository owner unless a license is added.
+Versioned SQL migrations are stored in:
+
+`src/main/resources/db/migration/`
+
+Flyway is disabled by default:
+
+- `spring.flyway.enabled=false`
+- `spring.flyway.baseline-on-migrate=false`
+- `spring.jpa.hibernate.ddl-auto=validate`
+
+To explicitly enable migrations against the separate test database:
+
+```bash
+FLYWAY_ENABLED=true \
+FLYWAY_BASELINE_ON_MIGRATE=true \
+DB_HOST=localhost \
+DB_PORT=5432 \
+DB_NAME=campus_query_test \
+DB_USERNAME=dims \
+DB_PASSWORD= \
+mvn spring-boot:run
+```
+
+The baseline option should only be enabled after inspecting an existing database and confirming its schema matches the expected baseline.
+
+Back up important databases before planning migrations. Never experiment with migrations against a database containing important data.
+
+**Important:** The migration command above is intended for the separate test database. Do not point it at your main `campus_query` database or existing Docker database without a reviewed migration plan and verified backup.
