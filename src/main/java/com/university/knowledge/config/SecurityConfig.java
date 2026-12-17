@@ -75,6 +75,7 @@ public class SecurityConfig {
                                     HttpServletResponse.SC_UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
 
+                    // Public frontend files
                     .requestMatchers(
                             "/",
                             "/index.html",
@@ -83,18 +84,21 @@ public class SecurityConfig {
                             "/images/**"
                     ).permitAll()
 
+                    // Public authentication and health endpoints
                     .requestMatchers(
                             "/api/auth/register",
                             "/api/auth/login",
-                            "/api/auth/csrf"
+                            "/api/auth/csrf",
+                            "/api/health"
                     ).permitAll()
 
+                    // Swagger documentation requires authentication.
                     .requestMatchers(
                             "/swagger-ui/**",
                             "/v3/api-docs/**"
-                    ).permitAll()
+                    ).authenticated()
 
-                    // Faculty may reach this endpoint.
+                    // Faculty may delete documents they own.
                     // Ownership is checked inside AdminDocumentService.
                     .requestMatchers(
                             HttpMethod.DELETE,
@@ -105,17 +109,21 @@ public class SecurityConfig {
                     .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
 
+                    // Only faculty and admins may upload documents.
                     .requestMatchers(
                             HttpMethod.POST,
                             "/api/documents/upload"
                     ).hasAnyRole("ADMIN", "FACULTY")
 
+                    // Document endpoints require authentication.
                     .requestMatchers("/api/documents/**")
                     .authenticated()
 
+                    // RAG endpoints require authentication.
                     .requestMatchers("/api/rag/**")
                     .authenticated()
 
+                    // Everything else requires authentication.
                     .anyRequest()
                     .authenticated()
             );
