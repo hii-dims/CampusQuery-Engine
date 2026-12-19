@@ -286,20 +286,41 @@ Do not run Docker Compose as a fresh setup without first reviewing the volume an
 
 ## Screenshots
 
-Screenshots can be added here after capturing the running application.
+### Login Page
 
-Suggested screenshots:
+![Login Page](screenshots/login.png)
 
-1. Login and registration.
-2. Faculty dashboard and document upload.
-3. Document library.
-4. RAG answers with source references.
-5. Admin user management.
+### Student Dashboard
+
+![Student Dashboard](screenshots/student-dashboard.png)
+
+### Document Library
+
+![Document Library](screenshots/document-library.png)
+
+### Faculty Document Upload
+
+![Faculty Upload](screenshots/faculty-upload.png)
+
+### Admin Dashboard - Overview
+
+![Admin Dashboard Overview](screenshots/admin-dashboard-1.png)
+
+### Admin Dashboard - Details
+
+![Admin Dashboard Details](screenshots/admin-dashboard-2.png)
 
 ## Project Structure
 
 ```text
 CampusQuery-Engine/
+├── screenshots/
+│   ├── login.png
+│   ├── student-dashboard.png
+│   ├── document-library.png
+│   ├── faculty-upload.png
+│   ├── admin-dashboard-1.png
+│   └── admin-dashboard-2.png
 ├── src/
 │   ├── main/
 │   │   ├── java/com/university/knowledge/

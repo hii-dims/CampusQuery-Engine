@@ -19,6 +19,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
     @Query("""
             SELECT d
             FROM Document d
+            JOIN FETCH d.uploadedBy
             WHERE
                 :isAdmin = true
                 OR d.visibility = com.university.knowledge.entity.DocumentVisibility.CAMPUS
